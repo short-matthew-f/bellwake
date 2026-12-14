@@ -2,10 +2,13 @@
 const root=self.registration.scope
 const prefix='bellwake-'+new URL(root).pathname+'-'
 const cacheName=prefix+version
+// The original host redirects index.html to the directory. A navigation
+// cannot use a cached redirect, so always cache the canonical directory URL.
+const asset=file=>new URL(file==='index.html'?'./':file,root).href+'?v='+version
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName)
   const paths=Object.keys(files)
-  const requests=paths.map(file=>new Request(new URL(file,root).href+'?v='+version,{cache:'reload'}))
+  const requests=paths.map(file=>new Request(asset(file),{cache:'reload'}))
   // Use one atomic cache operation. WebKit can drop concurrent cache.put writes.
   await cache.addAll(requests)
   for(let i=0;i<paths.length;i++){
@@ -37,5 +40,5 @@ self.addEventListener('fetch',event=>{
   const file=req.url.slice(root.length).split('?')[0]||'index.html'
   if(!Object.hasOwn(files,file))return
   event.respondWith(caches.open(cacheName).then(async cache=>
-    await cache.match(new URL(file,root).href+'?v='+version)||fetch(req)))
+    await cache.match(asset(file))||fetch(req)))
 })
