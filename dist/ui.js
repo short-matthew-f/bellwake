@@ -84,6 +84,7 @@ ${waters.map(([name,boss,,,color],i)=>box(name,p.story>=i+1?boss:'Uncharted','wa
 }
 function book(tab=0){
 let body=tabs(['Feats','Charms','Letters','Log'],tab,'book')
+if(tab===0||tab===1)body+=action('legends',icon('crown')+' Legends · '+knownLegends().length+'/25','secondary')
 if(tab===0)body+=milestones.map(([name,k,unit,levels],i)=>{
 let l=p.awards[i],count=goal(p,k),t=levels[l],ok=earned(p,i)
 return `<div class="box stack"><div class="between"><div><strong>${name} · ${l}/7</strong><p>${num(count)}${t?' / '+num(t):''} ${unit}</p></div>${!t?icon('check'):action('claim:'+i,icon('shell',18)+' '+reward(p,i),'mini cost',!ok)}</div>${meter(t?count/t:1)}</div>`
@@ -105,6 +106,8 @@ box('Call your spirit','Link all three chimes to summon your spirit. Do it withi
 box('Break shields','Gold shields block most auto-fire. Ring nearby or cut through them with a dash. A dash that breaks one earns 4 shells and adds 2s to your summon.','ring')+
 box('Follow the lights','Teal sparks grant XP. Green lights heal. Gold lanterns refill your bell and grant shells. Approach to collect them. Avoid red shots, red zones and spirits.','spark')+
 box('Golden trials','Optional gold tasks last 18 seconds. Complete them for shells, XP and permanent knots to equip in the Shipyard.','fish')+
+box('Choose your passage','The first fork opens 35 seconds into Reed Bay. Preview an island to see which passages it opens next. Check your chart from Pause.','map')+
+box('Find a legend','Combine charms and powers with your lead spirit. A gold star marks a choice that transforms your build. Find the clues in the Logbook.','crown')+
 box('Weave a build','Each level boosts your base damage. Every charm adds a school point. Earn powers at 3 and 6 points. Two points in each of two schools unlock a duet. Duplicates stack up to three times.','moon')+
 box('Come home','Survive five seas and defeat their guardians. Your charms reset. Your shells, mastery and discoveries stay. Claim feat rewards in the Logbook.','book')+
 '<p>Keyboard controls use WASD or the arrow keys, Space to ring and Escape to pause.</p>'
@@ -223,16 +226,22 @@ if(!$('hp'))return
 $('hp').style.width=100*g.hp/g.max+'%';$('xp').style.width=Math.min(100,100*g.xp/g.need)+'%'
 setText('hpnum',Math.ceil(g.hp)+'/'+g.max);setText('level','Lv '+g.level)
 setText('timer',(g.v.depth?'∞':(g.zone+1)+'/5')+' · '+(g.bossing?'Guardian':clockText(passageTime()-g.time+.99)))
-let boss=g.enemies.find(e=>e.boss)
+let boss=g.enemies.find(e=>e.boss||e.regent)
 if(boss){
-const bosses=g.enemies.filter(e=>e.boss)
+const bosses=g.enemies.filter(e=>e.boss||e.regent)
 if($('bossbar').dataset.n!=bosses.length){
   $('bossbar').dataset.n=bosses.length
-  $('bossbar').innerHTML=bosses.map(e=>'<span>'+bossNames[e.role]+'</span><div class="meter"><i id="boss'+e.id+'"></i></div>').join('')
+  $('bossbar').innerHTML=bosses.map(e=>'<span>'+(e.regent?'The Coral Regent':bossNames[e.role])+'</span><div class="meter"><i id="boss'+e.id+'"></i></div>').join('')
 }
 for(const e of bosses)$('boss'+e.id).style.width=Math.max(0,100*e.hp/e.max)+'%'
+}else if($('bossbar').dataset.n){
+  $('bossbar').innerHTML='';delete $('bossbar').dataset.n
 }
 const m=g.music,n=3-m.bells.length
+if(legendary('hunger')){
+  const meals=g.v.aura.size
+  setText('songName',meals>=12?'Hungry Sun ✦':'Sun Koi · '+meals+'/12')
+}
 
 const lesson=m.lesson&&!m.calls&&m.skips<3&&g.charge>=1&&p.help
 let guide=lesson?['Tap a chime to dash through foes','Bell refilled! Tap the next chime','One more to call '+spirits[m.id].name][n]:''
@@ -245,7 +254,8 @@ if($('notes').dataset.code!==code){$('notes').innerHTML=notation(code);$('notes'
 $('notes').className=m.gold?'charged':''
 setText('tempo',m.harmony?'×2':m.spirit?Math.ceil(m.spirit.time)+'s':m.wait>0?'Next in '+Math.ceil(m.wait)+'s':swift>0?swift.toFixed(1)+'s':'')
 const notice=g.clock>=m.noticeAt&&g.clock<m.noticeAt+3.5?m.notice:''
-setText('tip',g.trial?trialLabel(g.trial):notice||melodyGuide(guide)||(g.tipTime>0?g.tip:''))
+const revelation=crescendo&&!spectacle?legendByKey[crescendo.key][5]:''
+setText('tip',g.trial?trialLabel(g.trial):revelation||notice||melodyGuide(guide)||(g.tipTime>0?g.tip:''))
 if(m.calls)p.chimesLearned=true
 if(!m.announced)m.announced=[]
 for(let i=1;i<spirits.length;i++){
@@ -255,7 +265,7 @@ for(let i=1;i<spirits.length;i++){
     m.noticeAt=g.clock+2.5
   }
 }
-$('tip').classList.toggle('gold',!!g.trial||!!notice)
+$('tip').classList.toggle('gold',!!g.trial||!!notice||!!revelation)
 setText('charge',m.dash?'Dash':readyBell()?(aimChime()?'Lift to dash':g.v.reserve&&g.charge>=1?'Ring ×2':'Lift to ring'):Math.floor(g.charge*100)+'%')
 $('bell').classList.toggle('ready',readyBell())
 if($('sh').dataset.n!=g.shells){$('sh').innerHTML=icon('shell',21)+g.shells;$('sh').dataset.n=g.shells}
@@ -267,6 +277,7 @@ mode='play';clearInput();homeEl.hidden=true;sea.hidden=false;closeSheet();makeHu
 }
 function start(daily=false){
 toast('')
+if(g?.choice||!g)resetShow()
 if(!g)startGame(p,daily,clamp(Math.round(sea.parentNode.clientHeight*400/sea.parentNode.clientWidth),664,966))
 setupChimes(p)
 if(g.choice){homeEl.hidden=true;sea.hidden=false;makeHud();draw(0);chooseScreen()}else play()
@@ -282,7 +293,8 @@ let boat=boats[g.ship],html=`<div class="between">${small((g.date?'Daily':('Tide
 <div class="box stack"><div class="between"><h3>${boat[0]} · Lv ${g.level}</h3>${icon('yard')}</div><p>${boat[2]}</p>
 <p>${Math.ceil(g.hp)} / ${g.max} life · ${g.kills} spirits · ${g.rings} rings<br>${chimeStats()}</p></div>
 ${recordsForVoyage()}${action('resume','Resume','primary')}
-${action('songPause','Songbook','secondary')}
+<div class="row">${action('songPause','Songbook','secondary')}${action('legendPause','Legends','secondary')}</div>
+${action('routePause','View voyage chart','secondary')}
 ${action('guide','How to play','secondary')}
 ${action('settings','Settings & backup','secondary')}
 ${action('home','Save & return to port','secondary')}`
@@ -302,7 +314,7 @@ html+=buildList()+action('end','End voyage','secondary')
 panel('Paused',stageName(),html,'resume','pause')
 }
 function buildList(){
-let body=scorePanels()+g.pairs.map(i=>box(duets[i][2],duets[i][3],'spark')).join('')
+let body=legends.filter(l=>legendary(l[0])).map(([,n,k,c,,d])=>box(n,d,k,c)).join('')+scorePanels()+g.pairs.map(i=>box(duets[i][2],duets[i][3],'spark')).join('')
 for(let [i,[n,k,c,six,twelve]] of schools.entries()){
 let a=g.suits[i]
 if(!a)continue
@@ -316,6 +328,9 @@ function relicInfo(i){let [n,k,d]=relics[i];return [n,d,k]}
 function choiceCard(i,n,k,c,d,sub,extra=''){
 return action('pick:'+i,`${token(k,c,29)}<div class="grow">${small(sub)}<strong>${n}</strong><p>${d}</p>${extra?`<div class="bonus">${extra}</div>`:''}</div>`,'pick row').replace('<button','<button style="--t:'+c+'"')
 }
+function presentVictory(e){
+  clearInput();guardianShow(e,true);save()
+}
 function chooseScreen(){
 mode='choose';clearInput();choiceAt=performance.now();save()
 if(specialScreen())return
@@ -326,7 +341,7 @@ content=`<div class="suits">${schools.map(([,k,c],i)=>`<span style="color:${c}">
 content+=g.picks.map(i=>{
 let [n,d,key]=cards[i],[s,k,c,a,b]=schools[Math.floor(i/5)],j=Math.floor(i/5),count=g.suits[j]+1
 let bonus=count===3?a:count===6?b:count===2?duets.filter(([u,v])=>u===j&&school(v,2)||v===j&&school(u,2)).map(x=>x[2]+' · '+x[3]).join(' '):''
-return choiceCard(i,n+(stat(key)?' ×'+(stat(key)+1):''),k,c,d,s+' · '+g.suits[j]+' + 1',bonus)
+return choiceCard(i,n+(stat(key)?' ×'+(stat(key)+1):''),k,c,d,s+' · '+g.suits[j]+' + 1',[legendHint('c'+i),bonus].filter(Boolean).join(' · '))
 }).join('')
 content+=`<div class="center micro">${g.level<=3?'Match 3 or 6 in one school to awaken a power.':'Two of each of two schools unlock a duet.'}</div><div class="row">${action('build','Build','secondary')+action('redraw','Redraw · '+g.redraw,'secondary',!g.redraw)}</div>`
 }else if(g.choice==='relic'){
@@ -346,7 +361,7 @@ sheet(title,sub,content)
 function finish(win){
 const v=g.v,stranded=!win&&v.depth>0
 if(stranded){g.shells-=Math.floor(Math.max(0,g.shells-v.secured)/2);win=true}
-mode='finish';clearInput()
+mode='finish';clearInput();resetShow()
 let daily=!!g.date,bonus=daily&&win&&p.day!==g.date
 let first=win&&!daily&&!p.seals[g.ship].includes(g.tide)
 let factor=1+.15*(g.tide-1),n=g.ship,oldRank=rank(p.xp[n]),oldStory=p.story,locked=boats.map(b=>!b[5](p))
@@ -373,6 +388,8 @@ const personalBest=g.music.best!==null&&g.music.best<(p.songs.best??Infinity)
 if(personalBest)p.songs.best=g.music.best
 const arrivals=spirits.map((s,i)=>!before[i]&&unlocked(p,i)?s.name:null).filter(Boolean)
 const next=spirits.find((s,i)=>!unlocked(p,i))
+const found=Object.keys(v.aura.active).filter(x=>!p.legends?.includes(x)&&legendByKey[x])
+p.legends=[...new Set([...(p.legends||[]),...found])]
 let messages=boats.filter((b,i)=>locked[i]&&b[5](p)).map(b=>b[0]+' unlocked')
 g.wishes.forEach((v,i)=>{
 let prev=knotLv(p.wishes[i]);p.wishes[i]+=v
@@ -389,6 +406,7 @@ ${recordsForVoyage()}${g.music.best!==null?'<div class="gold">'+(personalBest?'N
 ${mastered?'<div class="gold center">'+spirits[g.music.id].name+' can now join another spirit.</div>':''}
 ${arrivals.length||mastered?action('spirits',arrivals.length?'Meet '+arrivals.join(' & '):'Choose spirits','secondary'):next?box('Next · '+next.name,next.goal+' · '+spiritProgress(p,spirits.indexOf(next))+'/'+next.need,next.icon,next.color):''}
 ${action('village','Lantern Isle · '+cargo,'secondary')}
+${found.length?action('legends','New legends · '+found.map(k=>legendByKey[k][1]).join(' · '),'secondary'):''}
 ${messages.map(m=>`<div class="gold center">${m}</div>`).join('')}
 <p>${win?'Your cat is safe at home. Another tide is calling.':'Your charms return to the sea. Spend shells at the Shrine before setting out again.'}</p>
 ${action('home','Return to port','primary')}${action('shrine','Visit shrine','secondary')}`
@@ -416,7 +434,7 @@ case 'export':exportSave();break
 case 'replace':if(pending){
   const old={p,g}
   try{
-    p=pending.p;g=pending.g||null;home();save()
+    p=pending.p;g=pending.g||null;resetShow();home();save()
     if(saveError)throw Error()
     toast('Backup restored')
   }catch{p=old.p;g=old.g;home();toast('Could not restore this save')}
@@ -451,11 +469,18 @@ let cost=price(i,p.up[i])
 if(p.shells>=cost&&p.up[i]<shrine[i][4]){p.shells-=cost;p.up[i]++;save();shrinePage();sfx('ready')}break}
 case 'map':chart(i);break
 case 'tide':if(i<=maxTide(p)){p.tide=i;save();chart()}break
+case 'legends':collection('book');break
+case 'legendPause':collection('pause');break
+case 'legendBuild':collection('build');break
+case 'routePause':showMap(false);break
+case 'course':if(mode==='choose'&&g.choice==='chart'&&g.picks.includes(i)){
+  g.v.chart.focus=i;showMap(true);save()
+}break
 case 'book':book(i);break
 case 'claim':if(earned(p,i)){let pay=reward(p,i);p.shells+=pay;p.awards[i]++;save();book();toast('+'+pay+' shells');sfx('level')}break
 case 'end':sheet('End voyage?','Keep your earnings','<p>'+(g.v.depth?'Keep the win and half the extra shells. ':'Bank your shells and mastery now. ')+'Your current charms and treasures will be lost.</p>'+action('pause','Go back','primary')+action('bank','End & bank','secondary'));break
 case 'bank':finish(false);break
-case 'build':panel('Your build','School powers',buildList()+small('School guide')+schools.map(([n,k,c,a,b])=>box(n,'3 · '+a+'<br>6 · '+b,k,c)).join(''),'picks');break
+case 'build':panel('Your build','School powers',action('legendBuild','Legend clues','secondary')+buildList()+small('School guide')+schools.map(([n,k,c,a,b])=>box(n,'3 · '+a+'<br>6 · '+b,k,c)).join(''),'picks');break
 case 'picks':chooseScreen();break
 case 'redraw':if(g.redraw>0){g.redraw--;deal(g.picks);chooseScreen()}break
 case 'pick':if(mode==='choose'&&performance.now()-choiceAt>170)choose(i);break
@@ -465,7 +490,7 @@ let b=e.target.closest('[data-act]');if(b&&!b.disabled)handle(b.dataset.act)
 })
 function point(e){let r=sea.getBoundingClientRect();return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*g.H/r.height}}
 sea.addEventListener('pointerdown',e=>{
-if(mode!=='play'||finger)return
+if(mode!=='play'||finger||spectacle)return
 e.preventDefault();unlock()
 finger={...point(e),id:e.pointerId,tap:true}
 sea.setPointerCapture(e.pointerId)
@@ -480,7 +505,7 @@ input={x:x/q,y:y/q}
 })
 for(let event of ['pointerup','pointercancel','lostpointercapture'])sea.addEventListener(event,e=>{
 if(mode!=='play'||finger?.id!==e.pointerId)return
-if(event==='pointerup'){
+if(event==='pointerup'&&!spectacle){
   const tap=finger.tap?point(e):null
   if(tap&&!readyBell()&&!g.music.dash&&destinations().some(b=>dist(b,tap)<39))tip('Wait for the gold ring · Move to charge',1.7)
   ring(tap)
@@ -490,7 +515,7 @@ clearInput()
 function onKey(e){
 let k=e.key.toLowerCase()
 if(k==='escape'&&e.type==='keydown'&&!e.repeat){if(mode==='play')pause();else if(mode==='pause')start();return}
-if(mode!=='play')return
+if(mode!=='play'||spectacle&&e.type==='keydown')return
 if(k===' '){e.preventDefault();if(e.type==='keydown'&&!e.repeat)ring();return}
 keys[k]=e.type==='keydown'
 input.x=Number(keys.d||keys.arrowright||0)-Number(keys.a||keys.arrowleft||0)
@@ -505,8 +530,8 @@ let last=0,acc=0,lastSave=0
 function frame(now){
 if(mode==='play'){
 let dt=clamp((now-last)*.001,0,.1)
-last=now;acc+=dt
-while(acc>=1/60&&mode==='play'){step(1/60);acc-=1/60}
+last=now;if(showFrame(dt))acc+=dt;else acc=0
+while(acc>=1/60&&mode==='play'&&!spectacle&&(p.still||hitStop<=0)){step(1/60);acc-=1/60}
 if(mode==='play'){draw(dt);music();if(now-lastSave>5000){lastSave=now;save()}}
 }
 requestAnimationFrame(frame)

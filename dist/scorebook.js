@@ -21,6 +21,8 @@ function stageName(){
 }
 function specialScreen(){
   const v=g.v
+  if(g.choice==='chart'){showMap(true);return true}
+  if(g.choice==='stop'){stopScreen();return true}
   if(g.choice==='deal'){
     const i=g.picks[0],[name,k,gift,cost]=bargains[i]
     sheet(name,'A bargain at sea',`<div class="oracle">${icon(k,56)}</div>
@@ -31,7 +33,7 @@ function specialScreen(){
   if(g.choice==='power'){
     sheet('Rare powers','Keep one for this voyage',g.picks.map(i=>{
       const [name,k,desc]=powers[i]
-      return choiceCard(i,name,k,'#ffcf76',desc,'Rare power')
+      return choiceCard(i,name,k,'#ffcf76',desc,'Rare power',legendHint('p'+i))
     }).join('')+action('build','View build','secondary'))
     return true
   }

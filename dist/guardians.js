@@ -25,6 +25,7 @@ function arrive(){
     if(!i)v.guardian=e.role
   }
   if(!g.music.dash&&(!g.music.bells.length||role===1))newTrio(true)
+  guardianShow(g.enemies[0],false)
   g.inv=2;g.charge=1;v.show=0
   tip(lessons[role],4.5);sfx('boss')
 }
@@ -151,7 +152,9 @@ function guardianFell(e){
     g.choice='relic'
     g.picks=sample(relics.map((_,i)=>i).filter(i=>!has(i)),3)
   }
-  chooseScreen();return true
+  if(typeof presentVictory==='function')presentVictory(e)
+  else chooseScreen()
+  return true
 }
 function sailBeyond(){
   const v=g.v
@@ -164,6 +167,8 @@ function sailBeyond(){
   tip('Beyond '+v.depth+' · '+mutations[v.mutation],4)
 }
 function specialChoice(i){
+  if(g.choice==='chart'){reachPort(i);return true}
+  if(g.choice==='stop'){takeStop(i);return true}
   if(g.choice==='horizon'){
     if(i===0){finish(true);return true}
     sailBeyond()

@@ -126,6 +126,12 @@ if(e.elite)disk(c,x,y,r+8,'#ef6e4022','#ffe57a',1.6)
 if(e.boss)bossArt(c,e,t)
 else{c.save();c.translate(x,y+Math.sin(e.age*4+e.phase)*1.65);c.rotate(Math.sin(e.age*3)*.13)
 c.drawImage(mask(e.type,g.zone),-d,-d,d*2,d*2);c.restore()}
+if(e.regent){
+  line(c,[x-21,y-31,x-25,y-52,x-9,y-42,x,y-59,x+9,y-42,x+25,y-52,x+21,y-31,x-21,y-31],'#53223a',2,'#ffdc68')
+  if(e.cracked)line(c,[x,y-55,x-4,y-45,x+4,y-42,x,y-32],'#53223a',3)
+  else star(c,x,y-41,7,'#e74450')
+  disk(c,x,y,40,'','#ffb573',1.6)
+}else if(e.expedition)star(c,x,y-30,7,'#ffb477')
 if(e.ward){
   disk(c,x,y,r+7,'#ffb53844','#ffc44f',2.3)
   const a=y-r-7
@@ -134,7 +140,7 @@ if(e.ward){
 if(e.heat>0)star(c,x-r,y-4,6,'#ffb15d')
 if(e.chill>0||e.freeze>0||e.shield>0)disk(c,x,y,r+3,'#74dbff44',e.shield>0?'#ffdf89':'#8eeaff',2)
 if(e.flash>0)disk(c,x,y,r,'#fff8d28c')
-if(!e.boss&&e.hp<e.max){line(c,[x-r,y-r-8,x+r,y-r-8],'#0b2035',4);line(c,[x-r,y-r-8,x-r+2*r*e.hp/e.max,y-r-8],'#ff9877',2)}
+if(!e.boss&&!e.regent&&e.hp<e.max){line(c,[x-r,y-r-8,x+r,y-r-8],'#0b2035',4);line(c,[x-r,y-r-8,x-r+2*r*e.hp/e.max,y-r-8],'#ff9877',2)}
 }
 function track(a,close,color,w){
 if(a.length<2)return
@@ -158,6 +164,7 @@ disk(c,a.x,a.y,a.r*(1-a.t/a.d),'#ff462e67','#ffbb80',1)
 }
 track(g.trail,false,'#61e9e93a',10);track(g.trail,false,'#a1fff5ab',2)
 drawScore(c,t)
+legendFX(c)
 drawChimes(c,t)
 if(g.trial)drawTrial(c,g.trial)
 for(let d of g.drops){
@@ -191,7 +198,8 @@ for(let f of fx){
 f.t-=dt
 let q=clamp(f.t/f.d,0,1),k=1-q
 c.globalAlpha=Math.min(1,q*1.8)
-if(f.kind==='slash'){
+if(f.kind==='impact')drawImpact(c,f,k,q)
+else if(f.kind==='slash'){
   c.save();c.translate(f.x,f.y);c.rotate(f.a)
   for(const dir of [-1,1]){
     line(c,[0,0,f.r*.2,k*dir*18,f.r*.75,k*dir*13,f.r,0],'#a2fff5',1+q*3)
@@ -220,6 +228,7 @@ fx=fx.filter(f=>f.t>0)
 for(let b of g.bullets)if(!b.gone){
 disk(c,b.x,b.y,b.r+3,'#ff3d3866');disk(c,b.x,b.y,b.r,'#fa2e35','#ffb479',1.5);disk(c,b.x,b.y,b.r*.42,'#fff1c9')}
 if(finger){disk(c,finger.x,finger.y,30,'#07162744','#fffada77',1.5);disk(c,finger.x+input.x*26,finger.y+input.y*26,14,'#fff5ce66','#fff1cda8',1)}
+showOverlay(c)
 syncHud()
 }
 function drawTrial(c,t){
@@ -314,6 +323,7 @@ function drawChimes(c,t){
 }
 function spiritKoi(c,s){
   c.save();c.translate(s.x,s.y);c.rotate(s.a)
+  if(legendary('hunger')){const scale=1+g.v.aura.size*.044;c.scale(scale,scale);rays(c,-9,0,48,s.age*3,'#ffc245b0')}
   const bend=Math.sin(13*s.age),tail=15*bend
   const draw=(d,col,edge='#ffd477',w=1.3)=>{
     const path=new Path2D(d);c.fillStyle=col;c.fill(path)

@@ -104,3 +104,30 @@ nav [data-act=village]{color:#ffdb90}
 @media(max-width:355px){#bell{font-size:13px}#score,#sh{font-size:12px}.melody{font-size:12px;gap:4px}.pin span{padding:4px 6px}}
 
 #backup{background:#071626;color:#fff0ce;border:1px solid #ffcf8099;padding:12px;min-height:140px;border-radius:12px;font:16px monospace;user-select:text;-webkit-user-select:text}
+
+/* Voyage chart */
+.atlas{width:min(100%,530px);align-self:center;overflow:auto;overscroll-behavior:contain;padding:7px 4% calc(var(--bottom) + 8px);display:flex;gap:7px;flex-direction:column;height:100%;background:linear-gradient(172deg,#183952,#071729 85%)}
+.atlas>*{flex-shrink:0}
+.atlas .centerTitle{margin:2px 0 0}
+.atlas .micro{margin-top:4px}
+.routeStats{font-size:16px;color:#ffdb94;padding:0 1%}
+.routeStats span:first-child{color:#ffb299}
+.routeStats .mini{min-height:38px;padding:6px 12px}
+.ocean{position:relative;width:100%;flex:1 0 340px;min-height:340px;max-height:535px;border:1px solid #ad915f;border-radius:15px;overflow:hidden}
+.ocean>svg{position:absolute;inset:0;width:100%;height:100%}
+.portNode{position:absolute;transform:translate(-50%,-34%);display:flex;flex-direction:column;align-items:center;font-weight:600;font-size:14px;width:30%;gap:1px;line-height:1.1}
+.portNode:active{transform:translate(-50%,-34%) scale(.97)}
+.portNode:disabled{opacity:.72}
+.portNode.past{opacity:.32}
+.portNode b{display:grid;place-items:center;background:#081831;color:var(--port);border:1.5px solid currentColor;border-radius:50%;width:33px;height:33px}
+.portNode span{padding:2px 7px;border-radius:8px;background:#061424de;color:#e3f3ef}
+.portNode.open b,.portNode.focus b{border-width:2px;box-shadow:0 0 0 3px #f7ca6c5e,0 0 14px #ffce80}
+.portNode.open span{color:var(--gold);border:1px solid var(--gold)}
+.portNode.sailed,.portNode.ahead{opacity:1}
+.portNode.sailed b{color:var(--teal)}
+.portNode.focus span,.portNode.focus b{color:#081728;background:var(--gold);border-color:#fff0a4}
+.routeText{min-height:86px;padding:3px 1%}
+.routeText h3{color:var(--gold);margin-bottom:3px}
+.routeText .beacon{float:right;gap:4px;font-size:14px;margin-left:6px}
+.atlas .primary{margin-top:0}
+@media(max-height:740px){.atlas{gap:4px}.routeText{min-height:64px}.atlas .primary{min-height:46px;font-size:18px}.atlas .centerTitle h2{font-size:21px}.atlas .centerTitle .micro{font-size:13px;margin-top:1px}.routeText p{font-size:15px}.portNode b{width:29px;height:29px}.portNode{font-size:13px}.routeStats .mini{min-height:32px}}

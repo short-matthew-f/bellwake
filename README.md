@@ -11,6 +11,8 @@ A paper boat, a black cat and three notes. Sail five seas, rescue the villagers 
 - Drag anywhere to steer. Tap open water to ring the bell. Time it just before a red shot hits to send the volley back.
 - Tap a chime or steer until the line appears and lift to dash. Try red triangle, blue circle, gold diamond. Change the order to discover another spell.
 - Open the Songbook from Pause or Village. Play a tune in under three seconds to strengthen your summoned spirit.
+- Watch for ✦ Transform when picking charms and powers. Check **Pause → Legends** for clues and the effects of your active legends. Discovered recipes stay in the Logbook.
+- In Reed Bay, preview the bright islands and their paths before committing. You can reopen the chart from Pause. Markets spend the shells earned on this voyage.
 - On a keyboard use the arrow keys or WASD to steer, Space to ring and Escape to pause.
 
 ## On iPhone

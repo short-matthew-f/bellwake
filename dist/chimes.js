@@ -3,7 +3,13 @@
 function setupChimes(profile) {
   const legacy=!g.v
   prepareVoyage(profile)
-  if(g.music){if(legacy)tuneBells(true);return}
+  g.v.known??=g.date?[]:[...(profile.legends||[])]
+  plotVoyage()
+  if(g.music){
+    awaken()
+    if(legacy)tuneBells(true)
+    return
+  }
   const key=g.date?Number(g.date.replaceAll('-',''))%spirits.length:profile.spirit
   g.music={
     id:g.date||unlocked(profile,key)?key:0, calls:0, swift:0, reflect:0, best:null,
@@ -13,7 +19,7 @@ function setupChimes(profile) {
   g.music.partner=!g.date&&profile.partner!==g.music.id&&canPartner(profile,profile.partner)?profile.partner:null
   g.trail=[];g.charge=1
   if(g.trial?.i===2)g.trial.life=18
-  newTrio(true)
+  newTrio(true);awaken()
 }
 function newTrio(first=false){
   const m=g.music
@@ -83,7 +89,7 @@ function breakWard(e,direct=true){
   if(!e.ward)return
   e.ward=false
   if(direct&&g.music.dash){
-    g.music.gold=true
+    impact(e,1);g.music.gold=true
     g.shells+=4
     label({x:clamp(e.x+36,47,353),y:e.y+23},'+4 shells','#ffeb86')
     sfx('parry')
@@ -125,6 +131,7 @@ function advanceDash(dt){
   for(const drop of g.drops)if(lineDistance(drop,from,g)<80)drop.pull=true
   if(t<1)return
   if(power(5))for(let i=1;i<=6;i++)g.v.stars.push({x:d.sx+(d.x-d.sx)*i/7,y:d.sy+(d.y-d.sy)*i/7,t:.13*i})
+  legendDash(d)
   m.dash=null;m.skips++;g.caught+=d.hits.length
   effect('slash',d.sx,d.sy,'#fff0ae',len(d.x-d.sx,d.y-d.sy),.44,'',Math.atan2(d.y-d.sy,d.x-d.sx))
   pulse(g,64,dashPower()*.56,'#6efff0','dash')
@@ -180,7 +187,7 @@ function summon(seconds){
   m.spirit={x:g.x,y:g.y,a:g.x>200?Math.PI:0,time:duration,age:0,cd:0,fast}
   if(m.harmony){m.spirit.time=m.harmony.time=9999;m.harmony.a+=PI}
   shoal()
-  completeTune()
+  completeTune();legendSummon(g.v.order)
   if(m.gold&&m.partner!==null)accompany(m.partner)
   if(school(3))restore(6)
   if(id===3)restore(5)
@@ -209,7 +216,15 @@ function spiritStep(dt){
   if(m.id===4){
     s.x=200+158*Math.sin(s.age*1.3);s.y=fieldSample(.24+.11*Math.cos(s.age*1.5),25)
     if(s.cd<=0){s.cd=.35;for(let i=-1;i<=1;i++)shoot(s,PI/2+.28*i,power*.6,false,true)}
-    for(const b of g.bullets)if(dist(s,b)<76)b.gone=true
+    for(const b of g.bullets)if(!b.gone){
+      if(legendary('tide')&&dist(s,b)<175){
+        b.x+=(s.x-b.x)*dt*4;b.y+=(s.y-b.y)*dt*4
+      }
+      if(dist(s,b)<76){
+        b.gone=true
+        if(legendary('tide'))for(let i=-1;i<=1;i++)shoot(s,PI/2+i*.6,power,false,true)
+      }
+    }
   }
   if(m.id===0){
     // Smooth pursuit. Sweep past a target before turning back for another bite.
@@ -220,14 +235,14 @@ function spiritStep(dt){
     s.x=clamp(s.x+Math.cos(s.a)*362*dt,5,395)
     s.y=fieldY(s.y+Math.sin(s.a)*362*dt,10)
     for(const b of g.bullets)if(!b.gone&&dist(s,b)<38){b.gone=true;burst(b,'#ffd870',12)}
-    if(s.cd<=0&&enemy&&dist(s,enemy)<enemy.r+37){
-      pulse(s,66,power*1.2,'#ffb560');s.cd=.38;sfx('bite')
+    if(s.cd<=0&&enemy&&dist(s,enemy)<enemy.r+37+g.v.aura.size){
+      pulse(s,66+g.v.aura.size,power*(1.2+.065*g.v.aura.size),'#ffb560');spiritFeast(s,enemy);s.cd=.38;sfx('bite')
     }
   }else if(m.id===1&&s.cd<=0){
     const enemy=nearest(g)
     if(enemy){
       effect('arc',enemy.x,enemy.y,'#98faff',240,.25,'',-1.57)
-      hit(enemy,power);arc(enemy,power*.68);sfx('bite')
+      hit(enemy,power);arc(enemy,power*.68,legendary('roll'));sfx('bite')
       s.cd=.38
     }
   }else if(m.id===3){

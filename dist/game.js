@@ -11,6 +11,7 @@ function rng(){return (g.seed=(Math.imul(g.seed,1664525)+1013904223)>>>0)/429496
 function pick(a){return a[Math.floor(rng()*a.length)]}
 function sample(arr,n){let a=arr.slice(),out=[];while(a.length&&out.length<n)out.push(a.splice(Math.floor(rng()*a.length),1)[0]);return out}
 function startGame(p,daily,H){
+resetShow()
 preparePort(p)
 let date=daily?dayKey():'',seed=+date.replaceAll('-',''),tide=daily?1:p.tide,ship=daily?seed%6:p.ship,
 up=daily?shrine.map(()=>0):p.up.slice(),lv=daily?0:rank(p.xp[ship]),max=100+[12,-20,0,-25,0,0,0,-10][ship]+5*up[1]+Math.floor(lv/5)*4
@@ -44,7 +45,7 @@ function gain(i){
 const key=cards[i][2],s=Math.floor(i/5)
 g.stats[key]=stat(key)+1
 if(key==='life'){g.max+=24;if(!g.v||!pact(0))g.hp+=24}
-g.suits[s]++
+g.suits[s]++;awaken()
 duets.forEach(([a,b],j)=>{if(!duo(j)&&school(a,2)&&school(b,2))g.pairs.push(j)})
 }
 function available(){return cards.map((_,i)=>i).filter(i=>stat(cards[i][2])<3+(g.v?.depth?Math.min(7,g.v.depth):0))}
@@ -70,18 +71,26 @@ if(g.pairs.length>pairs)tip('Duet · '+duets[g.pairs.at(-1)][2],3)
 else if([3,6].includes(g.suits[s]))tip(schools[s][0]+' awakened',2.8)
 else tip(cards[i][0]+'  '+['','I','II','III'][stat(cards[i][2])],1.6)
 }else if(g.choice==='relic'){
-g.items.push(i)
-if(i===5){g.max+=50;if(!pact(0))g.hp+=50}
-g.choice='route';g.picks=g.v.levels[2]&&g.zone<3?[0,1,2,3]:[0,1,2];chooseScreen();return
+takeRelic(i)
+openFork(g.zone+1);return
 }else if(g.choice==='route'){
-g.zone++;g.time=0;g.spawn=1.25;g.nextElite=32;g.cache=25;g.revived=false;g.clean=true;g.bossing=false;g.danger=i;g.v.land=i===3?g.v.route:-1
+// Legacy saves may already have one of the original passage choices open.
+g.v.chart.path[g.zone+1]=-1
+enterWater(i,true)
+}
+resumeSea()
+}
+function takeRelic(i){
+  g.items.push(i)
+  if(i===5)reinforce(50)
+}
+function enterWater(i,legacy){
+g.zone++;g.time=0;g.spawn=1.25;g.nextElite=32;g.cache=25;g.revived=false;g.clean=true;g.bossing=false;g.danger=legacy?i:0;g.v.land=i===3?g.v.route:-1
 g.x=200;g.y=g.H*.58;g.charge=1;g.inv=1;startPassage()
 restore((i===0?40:15)+2*g.up[7])
 if(i===2||has(9)){let n=randomCard();gain(n);tip('Gift · '+cards[n][0],3)}
 else tip(g.v.land>=0?outposts[g.v.land]:waters[g.zone][0],2)
 if(has(9)&&i===2)gain(randomCard())
-}
-g.choice='';g.picks=[];play()
 }
 function tip(msg,t=2){g.tip=msg;g.tipTime=t}
 function effect(kind,x,y,color,r,d=.38,text='',a=0){if(fx.length<130)fx.push({kind,x,y,color,r,d,t:d,text,a})}
@@ -96,7 +105,9 @@ return winner
 function restore(n){
 if(g.hp<=0||pact(0))return
 if(g.v.depth>3)n/=1+.15*(g.v.depth-3)
-const h=Math.min(g.max-g.hp,Math.round(n*(school(3,6)?2:1)*(rule(2)?.65:1)))
+const amount=Math.round(n*(school(3,6)?2:1)*(rule(2)?.65:1))
+const h=Math.min(g.max-g.hp,amount)
+if(legendary('spring')&&amount>h)legendField(g,112+Math.min(95,(amount-h)*7),base()*(2+Math.min(5,(amount-h)*.3)),'#83eaa4',3.2,true)
 if(h<=0)return
 g.hp+=h;label(g,'+'+h,'#8dffa9')
 if(duo(6))for(let e of g.enemies)if(dist(e,g)<110)e.freeze=1
@@ -104,10 +115,12 @@ if(duo(9))lightning(1)
 }
 function hurt(d){
 if(g.inv>0||g.hp<=0)return
+if(g.v.aura.shell){g.v.aura.shell=false;g.inv=.95;impact(g,1);sfx('parry');return}
 if(rng()<Math.min(.45,stat('dodge')*.08)){label(g,'Dodge');g.inv=.75;nova(g,10,base()*3);return}
 let n=Math.max(1,Math.round(d*(1+.19*g.zone)*(1+.069*(g.tide-1))*(1-Math.min(.65,stat('armor')*.1))*(1+g.v.depth*.16)*(g.ship===5?1.2:1)*(rule(7)?1.25:1)))
 if(pact(4))g.shells=Math.max(g.v.secured||0,g.shells-12)
 g.hp-=n;g.inv=1.03;g.streak=0;g.clean=false;label(g,'−'+n,'#ff806e');sfx('hit')
+if(legendary('thorn')){restore(5);for(let k=0;k<8;k++)shoot(g,k*TAU/8,base()*4,false,true)}
 effect('hit',g.x,g.y,'#fc3a25',65,.32)
 if(g.hp<=0&&has(2)&&!g.revived){g.revived=true;g.hp=Math.round(g.max*.35);tip('Turtle · A second life',3);g.inv=3}
 if(stat('thorn')&&g.hp>0){pulse(g,108,base()*6*stat('thorn'),'#92efad');restore(3*stat('thorn'))}
@@ -126,14 +139,15 @@ if(e.ward){
   if(!v)return
 }
 e.hp-=v
+if(e.regent&&!e.cracked&&e.hp<=e.max*.5)breakCrown(e)
 if(e.boss&&e.phaseHP>0&&e.hp<=e.max*e.phaseHP/3){
-e.hp=e.max*e.phaseHP/3;e.phaseHP--;e.shield=1.75
+impact(e,3);e.hp=e.max*e.phaseHP/3;e.phaseHP--;e.shield=1.75
 spread(e,10+g.zone*2,g.clock,87)
 mine(g.x,g.y,64)
 }
 e.flash=.075
 if(crit||v>base()*4)label(e,Math.round(v),crit?'#ffdf68':'#fff6da')
-if(e.hp<=0)e.dead=true
+if(e.hp<=0){e.dead=true;if(e.elite||e.boss)impact(e,e.boss?3:2)}
 }
 function pulse(o,r,v,c,type=''){
 if(power(4)&&rng()<.2)blast(o,Math.min(r*1.15,205),v*.88)
@@ -150,10 +164,10 @@ if(type&&stat('ash'))ignite(e,v*1.2*stat('ash'))
 if(type==='bell'&&stat('freeze')){e.freeze=1.5*stat('freeze');e.chill=4}
 }
 }
-function arc(o,power){
+function arc(o,power,rolling=false){
 let from=o,skip=[o.id]
-for(let i=0;i<(school(2)?4:2);i++){
-let e=nearest(from,skip,190);if(!e)break
+for(let i=0;i<(rolling?g.enemies.length:school(2)?4:2);i++){
+let e=nearest(from,skip,rolling?310:190);if(!e)break
 effect('arc',from.x,from.y,'#ffe081',dist(e,from),.2,'',angle(from,e))
 hit(e,power*(1+stat('volt')*.35))
 if(duo(1))ignite(e,power)
@@ -189,7 +203,11 @@ const caught=g.bullets.filter(b=>!b.gone&&dist(b,g)<range()).slice(0,16)
 g.music.reflect+=caught.length
 if(power(2))lightning(caught.length,5)
 for(let e of g.enemies)if(e.boss&&e.role===0)expose(e,.15)
-for(const b of caught)shoot(b,b.a+PI,ringDamage()*.71,true,true)
+for(const b of caught){
+  const shot=shoot(b,b.a+PI,ringDamage()*(legendary('needle')?2.13:.71),true,true)
+  if(shot&&legendary('needle'))shot.pierce=true
+}
+impact(g,2)
 sfx('parry')
 if(g.trial?.i===3)success()
 if(thread(3)){restore(2*thread(3));g.bullets=[]}
@@ -203,7 +221,7 @@ if(duo(11)||school(2,6))lightning((duo(11)?5:0)+(school(2,6)?8:0))
 if(g.ship===5||duo(4))nova(g,12,base()*2)
 for(let b of g.bullets)if(dist(b,g)<r){burst(b,'#ffda7e',11);b.gone=true}
 for(let d of g.drops)if(has(10)||dist(d,g)<r*1.4)d.pull=true
-extraRing(close)
+extraRing(close);legendRing(close)
 if(!target)sfx('bell')
 }
 function wake(){
@@ -212,7 +230,9 @@ while(a.length&&a[0].t<g.clock-.55)a.shift()
 if(!a.length||dist(g,a.at(-1))>5)a.push({x:g.x,y:g.y,t:g.clock})
 }
 function shoot(o,a,v,crit=false,seek=false){
-if(g.shots.length<96)g.shots.push({x:o.x,y:o.y,a,v,crit,seek,life:1.65,ids:[]})
+if(g.shots.length>=96)return
+const shot={x:o.x,y:o.y,a,v,crit,seek,life:1.65,ids:[]}
+g.shots.push(shot);return shot
 }
 function nova(o,n,v){for(let i=0;i<n;i++)shoot(o,TAU*i/n+g.clock,v)}
 function volley(){
@@ -239,6 +259,7 @@ if(power(1)){
   const o=reflection()
   for(const b of g.shots.slice(startIndex))shoot(o,angle(o,target)+b.a-a,b.v,b.crit,true)
 }
+legendVolley(target)
 sfx('shot')
 }
 function shots(dt){
@@ -255,15 +276,17 @@ e.chill=1.6*stat('ice')
 }
 if(stat('burn')||(b.crit&&duo(3)))ignite(e,b.v*(.45*stat('burn')+(b.crit&&duo(3)?1.2:0)))
 hit(e,b.v,b.crit)
+if(b.burn)ignite(e,b.v*2)
+if(b.ice){e.chill=3;e.freeze=1.25}
 if(b.crit){
-g.crits++
+g.crits++;prismAttack(b,b.a)
 if(school(4))g.charge=Math.min(1,g.charge+.012)
 if(duo(10))arc(e,base())
 if(duo(12)&&g.crits%12===0)restore(3)
 }
 if(stat('arc')&&g.hits%3===0)arc(e,b.v*.85*stat('arc'))
 if(has(8)&&g.hits%10===0)lightning(3)
-if(b.ids.length>stat('pierce')){b.life=0;break}
+if(!b.pierce&&b.ids.length>stat('pierce')){b.life=0;break}
 }}
 g.shots=g.shots.filter(b=>b.life>0&&b.x>-10&&b.x<410&&b.y>40&&b.y<g.H)
 }
@@ -291,6 +314,7 @@ function mine(x,y,r,d=1.35){g.hazards.push({x,y,r,t:d,d})}
 function attack(e){
 let a=angle(e,g),n=++e.cycle,z=g.zone
 e.cool=(e.boss?2.25-z*.16:3.2+rng()*1.2)*(rule(1)?.75:1)
+if(e.regent){regentAttack(e,n,a);return}
 if(e.boss){
 if(e.hp<e.max*.45)e.cool*=.79
 bossAttack(e,n,a)
@@ -308,12 +332,12 @@ if(e.type===6)spread(e,8,a,76)
 if(e.elite)spread(e,8,a+.5,83)
 }}
 function moveEnemy(e,dt){
-e.age+=dt;if(e.age>=8)e.ward=false;e.shield-=dt;e.heat-=dt;e.chill-=dt;e.freeze-=dt;e.orb-=dt;e.flash-=dt;e.steam-=dt
+e.age+=dt;if(e.age>=(e.wardUntil??8))e.ward=false;e.shield-=dt;e.heat-=dt;e.chill-=dt;e.freeze-=dt;e.orb-=dt;e.flash-=dt;e.steam-=dt
 if(e.heat>0&&e.shield<=0){let t=e.flash;hit(e,e.burn*dt);if(!e.dead)e.flash=t}
 if(e.dead)return
 if(e.boss)guardianStep(e,dt)
 let a=angle(e,g),d=dist(e,g),s=e.speed
-if(e.freeze>0&&!e.boss)s=0
+if(e.freeze>0&&!e.boss&&!e.regent)s=0
 else{
 if(e.chill>0)s*=.7
 if(e.boss&&e.freeze>0){if(e.role===0){s=0;dt=0}else dt*=.72}
@@ -353,11 +377,16 @@ burst(e,e.boss?'#ffeb88':e.elite?'#ffba60':'#9ef8ed',e.boss?105:e.r*1.8)
 sfx(e.boss?'level':'pop')
 if(!e.boss&&!e.shoal)g.drops.push({x:e.x,y:e.y,life:13,n:e.elite?6:e.type===3?2:1,kind:e.elite||rng()<.016?'heal':'xp'})
 if(power(4))blast(e,65,base()*4)
+if(legendary('fire')&&g.v.aura.fire<=0){
+  g.v.aura.fire=.16
+  for(let j=0;j<8;j++){const shot=shoot(e,j*TAU/8,base()*1.5);if(shot)shot.burn=true}
+}
 if(!e.boss&&g.v.mutation===0&&g.enemies.length<50&&e.type!==4){spawn(4,false,e.x,e.y);spawn(4,false,e.x,e.y)}
 if(g.ship===2&&g.kills%6===0)restore(1)
 if(duo(2)&&e.heat>0&&g.clock>=g.wildfire){restore(1);g.wildfire=g.clock+1.75}
 if(school(0,6))pulse(e,71,base()*1.4,'#ff995a')
 if(school(1,6)&&e.chill>0)nova(e,6,base()*.7)
+if(e.expedition)portReward(e)
 if(e.boss&&guardianFell(e))return
 }
 g.enemies=g.enemies.filter(e=>!e.paid)
@@ -383,9 +412,10 @@ g.drops=g.drops.filter(d=>d.life>0)
 function waves(dt){
 if(g.bossing)return
 if(g.time>=passageTime()){
+if(g.v.chart.reward||g.enemies.some(e=>e.expedition)){g.time=passageTime();return}
 g.bossing=true;g.clean=true;g.enemies=[];g.bullets=[];g.hazards=[];g.shots=[]
 for(let d of g.drops)d.pull=true
-arrive();return
+arrive();return true
 }
 if(g.time>=g.cache){
 g.drops.push({x:50+300*rng(),y:fieldSample(rng(),54),life:10,kind:'chest',n:6});g.cache+=42
@@ -414,7 +444,7 @@ function step(dt){
 g.clock+=dt;g.time+=dt;g.inv-=dt*(1+Math.max(0,g.v.depth-3)*.085);g.haste-=dt;g.tipTime-=dt;g.interval-=dt;g.chain-=dt
 if(g.chain<=0)g.streak=0
 let x=input.x,y=input.y,q=len(x,y),move=clamp(q,0,1)
-scoreStep(dt);chimeStep(dt);beyondStep(dt)
+scoreStep(dt);chimeStep(dt);beyondStep(dt);legendStep(dt);islandStep(dt)
 g.moving=move>.1||!!g.music.dash
 if(g.music.dash)advanceDash(dt)
 else if(g.moving){
@@ -432,7 +462,7 @@ if(g.intro&&!g.v.depth){
 let tips=[[4.5,'Lift your thumb when gold to ring the bell'],[12,'Rings blast spirits and erase red shots'],[19,'Ring or dash to break gold shields'],[38,'Red shots hurt · Ring just in time to parry'],[62,'Green lights heal · Stay close to collect'],[101,'Guardian ahead · Dodge the red warnings']]
 tips.forEach(([t,msg],i)=>{if(g.clock>=t&&!g.taught.includes(i)){tip(msg,5);g.taught.push(i)}})
 }
-waves(dt)
+if(waves(dt))return
 trials(dt)
 if(thread(4)&&(g.sailor-=dt)<=0){let e=nearest(g);if(e){shoot(g,angle(g,e),base()*2*thread(4),false,true);g.sailor=8}}
 if(g.interval<=0)volley()
@@ -444,7 +474,8 @@ for(let e of g.enemies)moveEnemy(e,dt)
 shots(dt)
 for(let b of g.bullets){
 if(b.gone)continue
-b.x+=Math.cos(b.a)*b.v*dt;b.y+=Math.sin(b.a)*b.v*dt
+const speed=b.v*(g.v.aura.frost>0?.38:1)
+b.x+=Math.cos(b.a)*speed*dt;b.y+=Math.sin(b.a)*speed*dt
 if(dist(g,b)<b.r+6){hurt(9);b.gone=true}
 }
 g.bullets=g.bullets.filter(b=>!b.gone&&b.x>-8&&b.x<408&&b.y>48&&b.y<g.H-58)
@@ -456,8 +487,9 @@ g.hazards=g.hazards.filter(h=>h.t>0)
 drops(dt)
 if(g.hp<=0){finish(false);return}
 harvest()
-if(mode==='play'&&g.xp>=g.need&&!g.music.dash&&available().length)draft()
-else if(mode==='play')occasion(dt)
+if(mode!=='play'||g.choice)return
+if(g.xp>=g.need&&!g.music.dash&&available().length)draft()
+else if(!mapEvent())occasion(dt)
 }
 function thread(i){return g.knots[i]}
 function trialStart(i){

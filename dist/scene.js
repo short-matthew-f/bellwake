@@ -96,6 +96,12 @@ function drawScore(c,t){
     disk(c,s.x,s.y,17,'#ffcc54','#fff8b2',2)
     for(let j=0;j<10;j++)star(c,s.x+24*Math.cos(t+j*TAU/10),s.y+24*Math.sin(t+j*TAU/10),4,'#ffde80')
   }
+  if(v.mirrorSun>0){
+    const s=solar(reflection())
+    disk(c,s.x,s.y,26,'#c599ff66')
+    disk(c,s.x,s.y,13,'#ae95ff','#fff8f2',2)
+    star(c,s.x,s.y,11,'#ffffff')
+  }
   if(power(1))shadeBoat(c,reflection())
   for(const e of g.enemies)if(e.role===2){
     const hit=e.beat<.28||e.beat>1.72

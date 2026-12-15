@@ -74,8 +74,9 @@ function tuneBells(first){
 }
 function beginSea(){
   const v=g.v
-  Object.assign(v,{events:[],weather:0,replay:null,meteor:0,waves:[],blasts:[],stars:[],sun:0,echo:[],previous:'',show:0})
+  Object.assign(v,{events:[],weather:0,replay:null,meteor:0,waves:[],blasts:[],stars:[],sun:0,mirrorSun:0,echo:[],previous:'',show:0})
   Object.assign(g.music,{harmony:null,spirit:null})
+  Object.assign(v.aura,{fields:[],traces:[],copy:null,ships:0})
   if(v.land>=0){
     if(v.land===0){restore(35);g.charge=1}
     if(v.land===1)addPower()
@@ -96,20 +97,24 @@ function addPower(id){
   if(!pool.length){if(available().length)gain(randomCard());return}
   const i=id??pick(pool)
   if(!power(i))g.v.powers.push(i)
+  awaken()
   tip(powers[i][0]+' awakened',3)
 }
-function playTune(code,boost=1){
+function playTune(code,boost=1,from=g){
   const v=g.v,damage=ringDamage()*boost*(power(6)?2:1)*(1+.075*v.levels[0])
   if(code==='RBG'){
-    const up=g.y>g.H/2
+    const up=from.y>g.H/2
     v.waves.push({y:up?g.H:0,dy:up?-1:1,power:damage*1.7,hits:[]})
   }
   if(code==='BGR')for(const e of g.enemies){
-    e.chill=4;e.freeze=1.6;e.crack=1.1;e.shatter=damage*1.7
+    e.chill=4;e.freeze=1.6;e.shatter=(e.crack>0?e.shatter:0)+damage*1.7;e.crack=1.1
   }
-  if(code==='GRB'){v.sun=6;v.heat=damage;v.flare=0}
-  if(code==='RGB')for(let i=0;i<14;i++)shoot(g,i*TAU/14,damage*.64,false,true)
-  if(code==='BRG'){restore(6);g.inv=Math.max(g.inv,2*boost);pulse(g,172,damage,'#aefcdd')}
+  if(code==='GRB'){
+    if(from===g){v.sun=6;v.heat=damage;v.flare=0}
+    else{v.mirrorSun=6;v.mirrorHeat=damage;v.mirrorFlare=0}
+  }
+  if(code==='RGB')for(let i=0;i<14;i++)shoot(from,i*TAU/14,damage*.64,false,true)
+  if(code==='BRG'){restore(6);g.inv=Math.max(g.inv,2*boost);pulse(from,172,damage,'#aefcdd')}
   if(code==='GBR'){
     g.shells+=6+Math.min(24,g.bullets.filter(b=>!b.gone).length)
     for(const b of g.bullets)burst(b,'#ffdc71',15)
@@ -181,6 +186,10 @@ function scoreStep(dt){
     v.sun-=dt
     if((v.flare-=dt)<=0){v.flare=.45;pulse(solar(),105,v.heat*.47,'#ffbd59')}
   }
+  if(v.mirrorSun>0){
+    v.mirrorSun-=dt
+    if((v.mirrorFlare-=dt)<=0){v.mirrorFlare=.45;pulse(solar(reflection()),105,v.mirrorHeat*.47,'#beafff')}
+  }
   if(v.meteor>0&&(v.meteor-=dt)<=0)lightning(4,12)
   if(v.meteor>0&&Math.floor(v.meteor*4)!==Math.floor((v.meteor+dt)*4))lightning(2,6)
   if(v.weather===3&&Math.floor(g.time/5)!==Math.floor((g.time-dt)/5)){
@@ -189,7 +198,7 @@ function scoreStep(dt){
   if(v.weather===1&&Math.floor(g.time/12)!==Math.floor((g.time-dt)/12))
     g.drops.push({x:60+rng()*280,y:fieldSample(rng(),40),kind:'chest',n:4,life:8})
 }
-function solar(){return {x:clamp(g.x+64*Math.cos(g.clock*4),16,384),y:fieldY(g.y+64*Math.sin(g.clock*4),16)}}
+function solar(from=g){return {x:clamp(from.x+64*Math.cos(g.clock*4),16,384),y:fieldY(from.y+64*Math.sin(g.clock*4),16)}}
 function occasion(dt){
   const v=g.v
   if(g.choice||g.bossing||g.music.dash||g.trial)return
@@ -204,7 +213,7 @@ function occasion(dt){
     }
   }
   if(once('power',v.depth?9:26)&&g.v.powers.length<powers.length&&(v.depth||g.zone%2===0)){
-    g.choice='power';g.picks=sample(powers.map((_,i)=>i).filter(i=>!power(i)),3);chooseScreen();return
+    g.choice='power';g.picks=legendaryOffer(powers.map((_,i)=>i).filter(i=>!power(i)));chooseScreen();return
   }
   if(once('deal',v.depth?29:71)&&(v.depth||g.zone%2===0)){
     const offers=bargains.map((_,i)=>i).filter(i=>!pact(i))
