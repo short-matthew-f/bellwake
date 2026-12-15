@@ -1,6 +1,8 @@
 # Bellwake
 
-[Play Bellwake](https://short-matthew-f.github.io/bellwake/)
+[Play Bellwake on GitHub Pages](https://short-matthew-f.github.io/bellwake/)
+
+GitHub Pages is the primary release. Install the game from the link above to receive future updates.
 
 A paper boat, a black cat and three notes. Sail five seas, rescue the villagers of Lantern Isle and find out what lies beyond the chart.
 
@@ -29,6 +31,10 @@ python3 -m http.server 8000 --directory dist
 
 Open the local game at http://localhost:8000/. Run the release generator again after changes. It fingerprints the game and worker template, rewrites asset URLs and creates the service worker in `dist/sw.js`. Edit `scripts/worker.js` to change the worker.
 
-Push to `main` to test, build and deploy `dist` with GitHub Pages. The game checks for updates on launch, return to the foreground and reconnection. It keeps the previous offline release until every new asset passes its checksum. The game saves and reloads once the new release takes control. Choose Continue to resume a voyage.
+## Releases
+
+This repository is the source of truth for Bellwake. Every push to `main` runs the [Pages workflow](.github/workflows/pages.yml). It runs the tests, generates the release and publishes `dist` automatically after the checks pass. Follow the [deployment runs](https://github.com/short-matthew-f/bellwake/actions/workflows/pages.yml) to check a release.
+
+The game checks for updates on launch, return to the foreground and reconnection. It keeps the previous offline release until every new asset passes its checksum. The game saves and reloads once the new release takes control. Choose Continue to resume a voyage.
 
 The bundled Cinzel and Outfit fonts include their license files in `dist`.
